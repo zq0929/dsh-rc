@@ -188,22 +188,26 @@ jobs:
       # under /std:c++17 it falls through to <experimental/coroutine>, which MSVC 14.52
       # rejects outright (STL1011, a hard error, not a warning). Its sources contain no
       # co_await/co_return, so raising the language standard changes no behavior.
+      # Upstream has moved app-cast between package groups (experimental -> computer-use),
+      # so locate it dynamically instead of hard-coding a path.
       - name: Raise app-cast to C++20 (Windows only)
         if: ${{ matrix.target == 'win-x64' }}
         run: |
-          FILE=packages/experimental/app-cast/native/build.mjs
-          if [ ! -f "$FILE" ]; then
-            echo "::error::$FILE is missing; the upstream tree changed shape"
+          FILES=$(find packages -path '*/app-cast/native/build.mjs' -type f)
+          if [ -z "$FILES" ]; then
+            echo "::error::no app-cast/native/build.mjs found; the upstream tree changed shape"
             exit 1
           fi
-          if grep -q "'/std:c++17'" "$FILE"; then
-            sed -i.bak "s|'/std:c++17'|'/std:c++20'|" "$FILE"
-            rm -f "$FILE.bak"
-            echo "patched $FILE to /std:c++20"
-          else
-            echo "$FILE does not use /std:c++17; leaving it alone"
-          fi
-          grep -n 'std:c++' "$FILE"
+          for FILE in $FILES; do
+            if grep -q "'/std:c++17'" "$FILE"; then
+              sed -i.bak "s|'/std:c++17'|'/std:c++20'|" "$FILE"
+              rm -f "$FILE.bak"
+              echo "patched $FILE to /std:c++20"
+            else
+              echo "$FILE does not use /std:c++17; leaving it alone"
+            fi
+            grep -n 'std:c++' "$FILE"
+          done
 
       - name: Package ${{ matrix.target }}
         timeout-minutes: 180
